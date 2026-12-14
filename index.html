@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#241c4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Leg log">
+<title>Leg log</title>
+<meta name="claude:search" content="A phone-first symptom logger for restless legs. Quick check-ins for daytime and bedtime symptoms, a partner's overnight report, and remedies tried with before-and-after ratings. Shows a seven-day chart, which remedies help most, and syncs to a Google Sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--field:#241c4a;--field2:#2f2560;--bg:light-dark(#f6f5fa,#100d1c);--card:light-dark(#fff,#1b172e);--ink:light-dark(#1d1830,#efedf7);--mute:light-dark(#6b6585,#a59fbd);--line:light-dark(#e6e3ef,#2d2846);--chip:light-dark(#f0eef7,#262140);--coral:#ff6b4a;--lilac:#a996ff;--pink:#ff4f7b;--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Sora,"DM Sans",sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--field);color:#f3f0ff;padding:calc(env(safe-area-inset-top) + 14px) 0 22px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font:700 15px Sora,sans-serif;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--coral);display:inline-block}
+.pill{font-size:13px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.12);color:#e6e1ff;white-space:nowrap}
+.pill.err{background:rgba(255,107,74,.25)}
+.hello{margin:18px 0 4px;font-size:clamp(28px,7vw,36px)}
+.date{color:#bfb6ea;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 16px}
+.stat{background:var(--field2);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font:700 24px Sora,sans-serif}
+.stat span{font-size:13px;color:#c9c1f0}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+.day{display:flex;flex-direction:column;align-items:center;gap:6px}
+.bars{height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px;background:rgba(255,255,255,.05);border-radius:10px;padding:6px 4px}
+.bars i{display:block;width:40%;max-width:14px;border-radius:5px 5px 2px 2px;min-height:3px}
+.bars .d{background:var(--coral)}.bars .n{background:var(--lilac)}
+.bars i.none{background:rgba(255,255,255,.14)}
+.wd{font-size:13px;color:#cfc7f3}.day.today .wd{color:#fff;font-weight:700}
+.marks{height:14px;display:flex;gap:4px;align-items:center}
+.marks .p{width:8px;height:8px;border-radius:50%;background:var(--pink)}
+.marks .b{width:9px;height:9px}
+.marks .pp{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--pink)}
+.cyh{font:700 18px Sora,sans-serif;display:block}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:#cfc7f3}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:10px;height:10px;border-radius:3px;display:inline-block}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="bar"><div class="brand"><i></i>Leg log</div><div class="pill" id="sync">On this phone</div></div>
+    <h1 class="hello" id="hello">How are your legs?</h1>
+    <div class="date" id="today"></div>
+    <div class="stats" id="stats" aria-label="Last 7 days"></div>
+    <div class="week" id="week" aria-label="Last seven days"></div>
+    <div class="key"><span><i style="background:var(--coral)"></i>Daytime</span><span><i style="background:var(--lilac)"></i>Bedtime</span><span><i style="background:var(--pink);border-radius:50%"></i>Period</span><span><i style="border:1.5px solid var(--pink);border-radius:50%"></i>Predicted</span><span><svg width="11" height="11" viewBox="0 0 24 24"><path fill="#e6e1ff" d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>Brian noticed movements</span></div>
+  </div>
+</header>
+
+<style>
+main{padding:18px 0 calc(96px + env(safe-area-inset-bottom))}
+.view[hidden]{display:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:10px;min-height:120px;transition:transform .12s}
+.tile:active{transform:scale(.97)}
+.tile.next{border:2px solid var(--coral)}
+.tile em{font-style:normal;font-weight:700;color:var(--coral)}.tile em.ok{color:#2f9e72}
+.ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center}
+.ic svg{width:24px;height:24px}
+.tile b{font:700 17px Sora,sans-serif}
+.tile small{color:var(--mute);font-size:13px;line-height:1.35;display:block;margin-top:2px}
+.t-day .ic{background:#ffe3db;color:#d9431f}.t-night .ic{background:#e7e1ff;color:#5b47c9}.t-brian .ic{background:#dcecff;color:#2c66b8}.t-rem .ic{background:#ffe0ea;color:#c22d5a}
+.sec{margin:26px 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sec h2{font-size:19px}
+.sec button{color:var(--coral);font-weight:700;font-size:14px;padding:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.empty{padding:18px;color:var(--mute);font-size:15px}
+.rem{padding:6px 16px}
+.rrow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rrow:last-child{border:0}
+.rrow span{font-weight:500;font-size:15px}
+.track{height:10px;background:var(--chip);border-radius:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--lilac);border-radius:6px}
+.rrow em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;width:100%}
+.item:last-child{border:0}
+.item .ic{width:36px;height:36px;border-radius:10px}.item .ic svg{width:20px;height:20px}
+.item b{display:block;font-size:15px}
+.item small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item time{font-size:13px;color:var(--mute)}
+.t-ex .ic{background:#dcf3e6;color:#1d7a4f}
+.prow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.prow .pbtn{margin:0}
+.t-period .ic{background:#ffe0ea;color:var(--pink)}
+.pbtn{width:100%;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;text-align:left}
+.pbtn .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}.pbtn .ic svg{width:22px;height:22px}
+.pbtn b{font:700 17px Sora,sans-serif;display:block}.pbtn small{color:var(--mute);font-size:13px}
+.tile[data-pick=period],.tile[data-pick=exercise]{min-height:0;flex-direction:row;align-items:center}
+.dayhead{font:700 14px Sora,sans-serif;color:var(--mute);margin:20px 2px 8px}
+.gcard{padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.ring{--v:0;width:86px;height:86px;border-radius:50%;background:conic-gradient(var(--lilac) calc(var(--v)*1%),var(--chip) 0);display:grid;place-items:center}
+.ring div{width:68px;height:68px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;line-height:1}
+.ring b{font:700 24px Sora,sans-serif}.ring small{font-size:11px;color:var(--mute);margin-top:2px}
+.gstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+.gstats div b{display:block;font:700 17px Sora,sans-serif}.gstats div span{display:block;font-size:12px;line-height:1.3;color:var(--mute)}
+.gacts{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;font-size:14px;display:flex;flex-direction:column;gap:6px}
+.gacts span{display:flex;justify-content:space-between;gap:10px}.gacts em{font-style:normal;color:var(--mute)}
+.gacts .warn{color:#c2410c}
+.gins{grid-column:1/-1;font-size:14px;background:var(--chip);border-radius:12px;padding:10px 12px}
+.more{margin:22px 0 6px;border-top:1px solid var(--line);padding-top:6px}
+.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink);list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-left:auto;transition:transform .2s}
+.more[open] summary::after{transform:rotate(-135deg)}
+.more summary span{font-weight:400;color:var(--mute);font-size:14px}
+.chip.add{border:1.5px dashed var(--line);background:transparent;color:var(--mute);font-weight:700}
+.addrow{display:inline-flex;gap:6px;align-items:center;flex:1 1 220px}.addrow input{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px;flex:1}
+.src{font:400 12px 'DM Sans',sans-serif;color:var(--mute);margin-left:4px}
+.pref{margin:0 0 6px;font-size:14px;color:var(--mute);background:var(--chip);border-radius:12px;padding:10px 12px}
+.exins{padding:4px 16px;font-size:15px}.exins p{margin:12px 0}
+.gline{font:400 13px "DM Sans",sans-serif;color:var(--mute);margin:-4px 2px 8px}
+.sc{font-size:11px;color:#bfb6ea;height:14px}
+.note{font-size:13px;color:var(--mute)}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters .chip{flex:none}
+</style>
+<main class="wrap">
+  <section class="view" id="v-home">
+    <div class="tiles" id="tiles"></div>
+    <div class="prow">
+    <button class="pbtn t-ex" data-new="exercise"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4" r="2"/><path d="M8 21l3-6 3 2v5M6 12l3-3 4 1 3 3 3 1M11 15l1-5"/></svg></span><span><b>Exercise</b><small>Log a workout</small></span></button>
+    <button class="pbtn t-period" data-new="period"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z"/></svg></span><span><b>Period</b><small>Flow, clots, cramps</small></span></button>
+    </div>
+    <div id="cycleWrap" hidden><div class="sec"><h2>Cycle</h2></div><div class="card" id="cycleCard" style="padding:16px"></div></div>
+    <div id="garminWrap" hidden><div class="sec"><h2>Last night</h2><span class="note" id="gSrc">from Garmin</span></div><div class="card gcard" id="garminCard"></div></div>
+    <div class="sec"><h2>What's helping</h2></div>
+    <div class="card rem" id="remedies"></div>
+    <div class="sec"><h2>Exercise and your legs</h2></div>
+    <div class="card exins" id="exIns"></div>
+    <div class="sec"><h2>Recent</h2><button data-go="history">See all</button></div>
+    <div class="card list" id="recent"></div>
+  </section>
+
+  <section class="view" id="v-history" hidden>
+    <div class="filters" id="filters"></div>
+    <div id="history"></div>
+  </section>
+
+  <section class="view" id="v-settings" hidden></section>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 64px 1fr 1fr;align-items:center}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);padding:6px 0;min-height:48px}
+.tab svg{width:22px;height:22px}
+.tab[aria-current=page]{color:var(--ink);font-weight:700}
+.fab{width:56px;height:56px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;margin:-22px auto 0;box-shadow:0 6px 18px rgba(255,107,74,.4)}
+.fab svg{width:26px;height:26px}
+</style>
+<nav class="tabs" aria-label="Sections"><div>
+  <button class="tab" data-go="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</button>
+  <button class="tab" data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>History</button>
+  <button class="fab" id="fab" aria-label="New entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="tab" id="copyTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>For doctor</button>
+  <button class="tab" data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</div></nav>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(10,6,25,.5);z-index:10;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;margin:0 auto;background:var(--bg);border-radius:22px 22px 0 0;max-height:94dvh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s ease}
+.sheet.on{transform:none}
+.sh-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 10px;gap:10px}
+.sh-head h3{font-size:20px}
+.x{width:44px;height:44px;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-size:22px;line-height:1}
+.sh-body{overflow-y:auto;padding:4px 18px 18px;overscroll-behavior:contain}
+.sh-foot{padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px}
+.f{margin:16px 0}
+.f > label,.f > .lb{display:block;font-weight:700;font-size:15px;margin-bottom:8px}
+.fh{font:700 13px Sora,sans-serif;color:var(--mute);margin:26px 0 -4px;padding-top:14px;border-top:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:9px 14px;border-radius:12px;background:var(--chip);border:1.5px solid transparent;font-size:15px}
+.chip[aria-pressed=true]{background:var(--field);color:#fff;border-color:var(--field)}
+:root[data-theme=dark] .chip[aria-pressed=true]{background:var(--lilac);color:#140f2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chip[aria-pressed=true]{background:var(--lilac);color:#140f2a}}
+.scale{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.scale output{font:700 30px Sora,sans-serif;width:2.2ch;text-align:center}
+.scale .sw{flex:1}
+.scale small{display:block;color:var(--mute);font-size:13px;height:18px}
+input[type=range]{width:100%;height:44px;accent-color:var(--coral);margin:0}
+.scale.unset output{color:var(--mute)}.scale.unset input{opacity:.45}
+.step{display:inline-flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.step button{width:48px;height:48px;font-size:22px}
+.step output{min-width:3ch;text-align:center;font:700 18px Sora,sans-serif}
+textarea,input[type=text],input[type=url],input[type=date],input[type=datetime-local]{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+textarea{min-height:84px;resize:vertical}
+.when{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.when button{color:var(--coral);font-weight:700;min-height:44px}
+.btn{flex:1;min-height:52px;border-radius:14px;font-weight:700;font-size:16px;background:var(--coral);color:#fff}
+.btn.ghost{background:var(--chip);color:var(--ink);flex:0 0 auto;padding:0 18px}
+.btn.danger{background:transparent;color:var(--pink);flex:0 0 auto;padding:0 12px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--field);color:#fff;padding:12px 16px;border-radius:14px;z-index:20;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 32px);font-size:15px}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:var(--lilac);font-weight:700;min-height:36px}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="sh-head"><h3 id="shTitle"></h3><button class="x" id="shClose" aria-label="Close">×</button></div>
+  <div class="sh-body" id="shBody"></div>
+  <div class="sh-foot" id="shFoot"></div>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden>Undo</button></div>
+
+<style>
+.set .card{padding:16px;margin-bottom:14px}
+.set h2{font-size:18px;margin-bottom:6px}
+.set p{margin:6px 0 12px;color:var(--mute);font-size:15px}
+.set .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.set .btn{flex:1 1 140px}
+.set label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.note{font-size:13px;color:var(--mute)}
+.ok{color:#2f9e72;font-weight:700}
+.bad{color:var(--pink);font-weight:700}
+</style>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const parseYmd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtTime=t=>{if(!t)return'';let [h,m]=t.split(':').map(Number);const ap=h<12?'AM':'PM';h=h%12||12;return `${h}:${pad(m)} ${ap}`};
+const fmtDay=s=>{const d=parseYmd(s),t=new Date();const diff=Math.round((parseYmd(ymd(t))-d)/864e5);if(diff===0)return'Today';if(diff===1)return'Yesterday';return d.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})};
+
+/* storage */
+const store={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let entries=store.get('leglog.entries',[]);
+let deletes=store.get('leglog.deletes',[]);
+let settings=store.get('leglog.settings',{url:'',key:'',lastSync:''});
+let garmin=store.get('leglog.garmin',{});
+const nextDay=s=>{const d=parseYmd(s);d.setDate(d.getDate()+1);return ymd(d)};
+const sleepFor=night=>{const g=garmin[nextDay(night)];return g&&g.sleepHours?g:null};
+const actsFor=d=>(garmin[d]&&garmin[d].acts)||[];
+const hrs=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)}h ${pad(m%60)}m`};
+function garminLine(night,withActs){const s=sleepFor(night),a=actsFor(night),g=garmin[nextDay(night)]||{};const p=[];
+ if(s)p.push(`Sleep ${s.sleepScore??'–'} · ${hrs(s.sleepHours)}${s.awakeCount!=null?` · woke ${s.awakeCount}×`:''}`);
+ if(g.restingHR)p.push(`RHR ${g.restingHR}`);if(g.hrv)p.push(`HRV ${g.hrv}`);
+ if(withActs)a.forEach(x=>p.push(`${x.name} ${x.mins} min${x.evening?' (evening)':''}`));return p.join(' · ')}
+const save=()=>{store.set('leglog.entries',entries);store.set('leglog.deletes',deletes)};
+
+/* forms */
+const AREAS=['Calves','Thighs','Feet','Forearms','Hands'];
+const REMEDIES=['Stretching','Calf raises','Wall sit','Walking','Theragun','Arch straps','Compression socks','Heat','Cold','Massage','Yin yoga','Weighted blanket','Soap bar','Menthol cream'];
+const TYPES={
+ day:{name:'Daytime',title:'Daytime symptoms',cls:'t-day',fields:[
+  {k:'intensity',t:'scale',l:'How strong is it right now?',min:0,max:10},
+  {k:'areas',t:'multi',l:'Where',o:AREAS},
+  {k:'setting',t:'one',l:'What were you doing?',o:['At my desk','In a meeting','Driving','Traveling','On the couch','After bad sleep','Other']},
+  {k:'feel',t:'multi',adv:1,l:'What it feels like',o:['Urge to move','Pulling / unstretched','Crawling','Aching','Tingling','Numbness']},
+  {k:'relief',t:'one',adv:1,l:'Does moving relieve it?',o:['Fully','Partly','Not at all']},
+  {k:'notes',t:'text',adv:1,l:'Notes'}]},
+ night:{name:'Bedtime',title:'Bedtime check-in',cls:'t-night',fields:[
+  {k:'intensity',t:'scale',l:'Restlessness at bedtime',min:0,max:10},
+  {k:'areas',t:'multi',l:'Where',o:AREAS},
+  {t:'h',l:"Today"},
+  {k:'took',t:'multi',l:'Took today',o:['Blood Builder','Magnesium','Trazodone','Adderall','Antihistamine / sleep aid'],custom:1},
+  {k:'fluox',t:'one',l:'Fluoxetine',o:['Morning','Night','Skipped']},
+  {k:'caffeine',t:'step',l:'Caffeinated drinks',min:0,max:10},
+  {k:'alcohol',t:'step',l:'Alcoholic drinks',min:0,max:10},
+  {k:'exercise',t:'multi',l:'Exercise',o:['None','Walk','Hike','Run','Cycling','Swimming','Strength training','HIIT / bootcamp','Pilates','Yoga','Stretching / mobility','Dance','Climbing','Sports','Physical therapy exercises'],custom:1},
+  {k:'yogaType',t:'multi',l:'What kind of yoga?',showIf:['exercise','Yoga'],o:['Vinyasa / flow','Power','Hot / Bikram','Hatha','Yin','Restorative','Iyengar','Ashtanga','Kundalini','Yoga nidra','Gentle / chair','Yoga sculpt','Aerial','Other yoga']},
+  {k:'exWhen',t:'multi',l:'When did you exercise?',showIfNot:['exercise','None'],o:['Morning','Afternoon','Evening (after 7 PM)']},
+  {k:'exIntensity',t:'one',adv:1,l:'How hard was the exercise?',o:['Easy','Moderate','Hard']},
+  {k:'exMins',t:'step',adv:1,l:'Exercise minutes',min:0,max:300,step:5},
+  {k:'period',t:'one',adv:1,l:'Period today?',o:['Yes','Spotting','No']},
+  {k:'notes',t:'text',adv:1,l:'Notes'}]},
+ brian:{name:'Morning',title:'Morning check-in',cls:'t-brian',night:true,fields:[
+  {k:'overnight',t:'scale',l:'How restless was last night?',min:0,max:10},
+  {k:'sleep',t:'one',l:'How did you sleep?',o:['Awful','Poor','OK','Good','Great']},
+  {k:'withBrian',t:'one',l:'Did you sleep next to Brian?',o:['Yes','No']},
+  {k:'movement',t:'one',l:"Brian's report: how much did you move?",showIf:['withBrian','Yes'],o:['None noticed','A little','A lot','Ask him later']},
+  {k:'patterns',t:'multi',l:'What he saw',showIf:['movement','A little~A lot'],o:['Legs moving while falling asleep','Rhythmic jerks while asleep','Arm movements','Kicks','Woke him up']},
+  {k:'fall',t:'one',adv:1,l:'Time to fall asleep',o:['Under 15 min','15–30 min','30–60 min','Over an hour']},
+  {k:'wakeups',t:'step',adv:1,l:'Times you woke up',min:0,max:20},
+  {k:'timing',t:'multi',adv:1,l:'When Brian noticed it',showIf:['movement','A little~A lot'],o:['Falling asleep','Middle of the night','Early morning']},
+  {k:'interval',t:'step',adv:1,l:'Roughly every … seconds (Brian\'s estimate)',showIf:['movement','A little~A lot'],min:0,max:120,step:5},
+  {k:'notes',t:'text',adv:1,l:'Notes'}]},
+ remedy:{name:'Remedy',title:'Remedy tried',cls:'t-rem',fields:[
+  {k:'remedy',t:'one',l:'What did you try?',o:REMEDIES,custom:1},
+  {k:'before',t:'scale',l:'Restlessness before',min:0,max:10},
+  {k:'after',t:'scale',l:'Restlessness after (10–30 min)',min:0,max:10},
+  {k:'notes',t:'text',adv:1,l:'Notes'}]},
+ exercise:{name:'Exercise',title:'Exercise',cls:'t-ex',fields:[
+  {k:'exercise',t:'multi',l:'What did you do?',o:['Walk','Hike','Run','Cycling','Swimming','Strength training','HIIT / bootcamp','Pilates','Yoga','Stretching / mobility','Dance','Climbing','Sports','Physical therapy exercises'],custom:1},
+  {k:'yogaType',t:'multi',l:'What kind of yoga?',showIf:['exercise','Yoga'],o:['Vinyasa / flow','Power','Hot / Bikram','Hatha','Yin','Restorative','Iyengar','Ashtanga','Kundalini','Yoga nidra','Gentle / chair','Yoga sculpt','Aerial','Other yoga']},
+  {k:'exIntensity',t:'one',l:'How hard',o:['Easy','Moderate','Hard']},
+  {k:'exMins',t:'step',l:'Minutes',min:0,max:300,step:5},
+  {k:'notes',t:'text',adv:1,l:'Notes'}]},
+ period:{name:'Period',title:'Period day',cls:'t-period',night:true,dateLabel:'Date',fields:[
+  {k:'flow',t:'one',l:'Flow',o:['Spotting','Light','Medium','Heavy','Very heavy']},
+  {k:'clots',t:'one',l:'Clots',o:['None','Small','Large']},
+  {k:'changes',t:'step',adv:1,l:'Pads, tampons or cup emptied',min:0,max:30},
+  {k:'symptoms',t:'multi',adv:1,l:'Symptoms',o:['Cramps','Back pain','Bloating','Fatigue','Headache','Dizzy or lightheaded']},
+  {k:'notes',t:'text',adv:1,l:'Notes'}]}
+};
+
+const ICONS={
+ day:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+ night:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>',
+ brian:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/></svg>',
+ remedy:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/></svg>',
+ exercise:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4" r="2"/><path d="M8 21l3-6 3 2v5M6 12l3-3 4 1 3 3 3 1M11 15l1-5"/></svg>',
+ period:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z"/></svg>'
+};
+const LEVEL=v=>v==null?'Slide to rate':v==0?'None':v<=3?'Mild':v<=6?'Moderate':v<=8?'Strong':'Severe';
+
+function optionsFor(f){
+ const base=f.o.slice(),seen=new Set(base);
+ if(f.custom)[...entries].sort(byTime).reverse().forEach(e=>{const v=e.v||{};[].concat(v[f.k]||[]).concat(f.k==='remedy'&&v.remedy==='Other'&&v.other?[v.other]:[]).forEach(x=>{if(x&&x!=='Other'&&!seen.has(x)){seen.add(x);base.push(x)}})});
+ const hid=new Set((settings.hidden||{})[f.k]||[]);
+ return base.filter(x=>!hid.has(x));
+}
+let form=null; // {type, values, edit, when}
+function field(f,v){
+ if(f.showIf||f.showIfNot){const c=f.showIf||f.showIfNot,neg=!!f.showIfNot,cur=[].concat(form.values[c[0]]||[]);const alts=c[1].split('~'),on=neg?(cur.length>0&&!cur.includes(c[1])):alts.some(x=>cur.includes(x));return `<div data-showif="${c.join('|')}" data-neg="${neg}" ${on?'':'hidden'}>${field({...f,showIf:null,showIfNot:null},v)}</div>`}
+ if(f.t==='h')return `<div class="fh">${esc(f.l)}</div>`;
+ const id='f_'+f.k;
+ if(f.t==='scale'){const set=v!=null;return `<div class="f"><span class="lb">${esc(f.l)}</span><div class="scale ${set?'':'unset'}" data-k="${f.k}"><output>${set?v:'–'}</output><div class="sw"><input type="range" min="${f.min}" max="${f.max}" step="1" value="${set?v:5}" aria-label="${esc(f.l)}"><small>${LEVEL(set?v:null)}</small></div></div></div>`}
+ if(f.t==='one'||f.t==='multi'){const sel=f.t==='multi'?(v||[]):[v];const opts=optionsFor(f);sel.forEach(x=>{if(x&&!opts.includes(x))opts.push(x)});return `<div class="f"><span class="lb">${esc(f.l)}</span><div class="chips" data-k="${f.k}" data-multi="${f.t==='multi'}">${opts.map(o=>`<button type="button" class="chip" aria-pressed="${sel.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}${f.custom?'<button type="button" class="chip add" data-add>+ New</button>':''}</div></div>`}
+ if(f.t==='step'){return `<div class="f"><span class="lb">${esc(f.l)}</span><div class="step" data-k="${f.k}" data-min="${f.min}" data-max="${f.max}" data-step="${f.step||1}"><button type="button" data-d="-1" aria-label="Less">−</button><output>${v??0}</output><button type="button" data-d="1" aria-label="More">+</button></div></div>`}
+ if(f.t==='line')return `<div class="f"><label for="${id}">${esc(f.l)}</label><input type="text" id="${id}" data-k="${f.k}" value="${esc(v||'')}"></div>`;
+ return `<div class="f"><label for="${id}">${esc(f.l)}</label><textarea id="${id}" data-k="${f.k}">${esc(v||'')}</textarea></div>`;
+}
+function defaultNight(){const d=new Date();if(d.getHours()<15)d.setDate(d.getDate()-1);return ymd(d)}
+function openForm(type,entry,date){
+ if(type==='period'&&!entry){const d=date||ymd(new Date());const ex=entries.find(x=>x.type==='period'&&x.date===d);if(ex)entry=ex}
+ const T=TYPES[type];
+ form={type,values:entry?{...entry.v}:{},edit:entry||null,date,when:entry?`${entry.date}T${entry.time||'12:00'}`:null};
+ T.fields.forEach(f=>{if(f.t==='multi'&&typeof form.values[f.k]==='string')form.values[f.k]=[form.values[f.k]]});
+ if(type==='brian'&&form.values.movement&&!form.values.withBrian)form.values.withBrian='Yes';
+ if(Array.isArray(form.values.exercise)){const map={'Yoga (flow / power)':'Vinyasa / flow','Hot yoga':'Hot / Bikram','Yin / restorative yoga':'Yin','Yin / gentle yoga':'Yin'};const yt=new Set(form.values.yogaType||[]);let hit=false;
+  form.values.exercise=form.values.exercise.map(x=>{if(map[x]){yt.add(map[x]);hit=true;return 'Yoga'}return x}).filter((x,i,a)=>a.indexOf(x)===i);if(hit)form.values.yogaType=[...yt]}
+ if(!entry&&type==='night'){const last=[...entries].filter(e=>e.type==='night').sort(byTime)[0];if(last){if(last.v.fluox)form.values.fluox=last.v.fluox;if(last.v.took)form.values.took=[...last.v.took];form.prefilled=!!(last.v.fluox||last.v.took)}}
+ $('#shTitle').textContent=(entry?'Edit · ':'')+T.title;
+ let whenHtml;
+ if(T.night){whenHtml=`<div class="f"><label for="f_night">${T.dateLabel||'Night of'}</label><input type="date" id="f_night" value="${entry?entry.date:(form.date||(type==='period'?ymd(new Date()):defaultNight()))}"></div>`}
+ else whenHtml=`<div class="when" id="whenBox">${entry?`<input type="datetime-local" id="f_when" value="${form.when}">`:`<span>Time: now</span><button type="button" id="whenBtn">Change</button>`}</div>`;
+ const hint=type==='night'&&predictedOn(entry?entry.date:ymd(new Date()));
+ let fl=T.fields.map(f=>hint&&f.k==='period'?{...f,l:f.l+' (predicted: likely)'}:f);
+ let exNote='';
+ if(type==='night'){const d=entry?entry.date:ymd(new Date());const already=exFor(d).filter(a=>!(entry&&exList(entry.v).map(x=>x.toLowerCase()).includes(a.label.toLowerCase())));
+  if(already.length){exNote=`<div class="pref" style="margin-top:18px">Exercise already logged today: <b>${already.map(a=>esc(a.label)+(a.src==='Garmin'?' (Garmin)':'')).join(', ')}</b>. Anything else is under More details.</div>`;
+   fl.forEach((f,i)=>{if(['exercise','yogaType','exWhen','exIntensity','exMins'].includes(f.k))fl[i]={...f,adv:1}})}}
+ const main=fl.filter(f=>!f.adv),adv=fl.filter(f=>f.adv),advSet=adv.some(f=>{const x=form.values[f.k];return x!=null&&x!==''&&!(Array.isArray(x)&&!x.length)});
+ $('#shBody').innerHTML=(form.prefilled?'<p class="pref">Meds and fluoxetine are filled in from yesterday. Change anything that\'s different.</p>':'')+whenHtml+main.map(f=>field(f,form.values[f.k])).join('')+exNote+(adv.length?`<details class="more"${advSet?' open':''}><summary>More details <span>optional</span></summary>${adv.map(f=>field(f,form.values[f.k])).join('')}</details>`:'');
+ $('#shFoot').innerHTML=(entry?'<button class="btn danger" id="fDel">Delete</button>':'<button class="btn ghost" id="fCancel">Cancel</button>')+`<button class="btn" id="fSave">${entry?'Save changes':'Save'}</button>`;
+ $('#scrim').classList.add('on');$('#sheet').classList.add('on');$('#shBody').scrollTop=0;
+}
+function closeForm(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');form=null}
+$('#shBody').addEventListener('input',e=>{
+ const r=e.target.closest('.scale');
+ if(r){const v=+e.target.value;form.values[r.dataset.k]=v;r.classList.remove('unset');r.querySelector('output').textContent=v;r.querySelector('small').textContent=LEVEL(v);return}
+ if(e.target.dataset.k)form.values[e.target.dataset.k]=e.target.value;
+});
+$('#shBody').addEventListener('pointerdown',e=>{const r=e.target.closest('.scale');if(r&&r.classList.contains('unset')){const inp=r.querySelector('input');setTimeout(()=>{if(r.classList.contains('unset')){form.values[r.dataset.k]=+inp.value;r.classList.remove('unset');r.querySelector('output').textContent=inp.value;r.querySelector('small').textContent=LEVEL(+inp.value)}},0)}});
+$('#shBody').addEventListener('click',e=>{
+ if(e.target.id==='whenBtn'){const d=new Date();$('#whenBox').innerHTML=`<input type="datetime-local" id="f_when" value="${ymd(d)}T${hm(d)}" aria-label="Date and time">`;$('#f_when').focus();return}
+ const ad=e.target.closest('[data-add]');
+ if(ad){const box=ad.parentElement;ad.outerHTML='<span class="addrow"><input type="text" placeholder="Name it" aria-label="New option"><button type="button" class="chip" data-addok>Add</button></span>';box.querySelector('.addrow input').focus();return}
+ const ok=e.target.closest('[data-addok]');
+ if(ok){addOption(ok.closest('.chips'));return}
+ const c=e.target.closest('.chip:not(.add)');
+ if(c){const box=c.parentElement,k=box.dataset.k,v=c.dataset.v;
+  if(box.dataset.multi==='true'){const on=c.getAttribute('aria-pressed')!=='true';c.setAttribute('aria-pressed',on);const cur=new Set(form.values[k]||[]);on?cur.add(v):cur.delete(v);if(on&&cur.has('None')){const keep=v==='None'?['None']:[...cur].filter(x=>x!=='None');cur.clear();keep.forEach(x=>cur.add(x));box.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',cur.has(b.dataset.v)))}form.values[k]=[...cur]}
+  else{const on=c.getAttribute('aria-pressed')!=='true';box.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed','false'));c.setAttribute('aria-pressed',on);form.values[k]=on?v:undefined}
+  $$('#shBody [data-showif]').forEach(w=>{const [fk,fv]=w.dataset.showif.split('|');const cur=[].concat(form.values[fk]||[]);const show=w.dataset.neg==='true'?(cur.length>0&&!cur.includes(fv)):fv.split('~').some(x=>cur.includes(x));w.hidden=!show;if(!show){const kk=w.querySelector('[data-k]').dataset.k;delete form.values[kk];w.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed','false'))}});
+  return}
+ const s=e.target.closest('.step button');
+ if(s){const box=s.parentElement,k=box.dataset.k,st=+box.dataset.step;let v=(form.values[k]??0)+st*(+s.dataset.d);v=Math.max(+box.dataset.min,Math.min(+box.dataset.max,v));form.values[k]=v;box.querySelector('output').textContent=v}
+});
+$('#shFoot').addEventListener('click',e=>{
+ if(e.target.id==='fCancel')return closeForm();
+ if(e.target.id==='fDel'){const en=form.edit;closeForm();removeEntry(en.id);return}
+ if(e.target.id!=='fSave')return;
+ const T=TYPES[form.type],v={};
+ for(const[k,val] of Object.entries(form.values)){if(val!==undefined&&val!==''&&!(Array.isArray(val)&&!val.length))v[k]=val}
+ let date,time;
+ if(T.night){date=$('#f_night').value||(form.type==='period'?ymd(new Date()):defaultNight());time=''}
+ else{const w=$('#f_when');if(w&&w.value){[date,time]=w.value.split('T');time=(time||'').slice(0,5)}else{const d=new Date();date=ymd(d);time=hm(d)}}
+ const now=new Date().toISOString();
+ if(form.edit){const i=entries.findIndex(x=>x.id===form.edit.id);if(i>=0)entries[i]={...entries[i],date,time,v,updated:now,_dirty:true}}
+ else entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:form.type,date,time,v,saved:now,_dirty:true});
+ const msg=form.edit?'Changes saved':T.name+' entry saved';
+ save();closeForm();render();toast(msg);queueSync();
+});
+function addOption(box){
+ const inp=box.querySelector('.addrow input'),val=(inp.value||'').trim().replace(/\s+/g,' ');
+ box.querySelector('.addrow').outerHTML='<button type="button" class="chip add" data-add>+ New</button>';
+ if(!val)return;
+ let chip=[...box.querySelectorAll('.chip[data-v]')].find(b=>b.dataset.v.toLowerCase()===val.toLowerCase());
+ if(!chip){box.querySelector('[data-add]').insertAdjacentHTML('beforebegin',`<button type="button" class="chip" aria-pressed="false" data-v="${esc(val)}">${esc(val)}</button>`);chip=box.querySelector('[data-add]').previousElementSibling}
+ if(chip.getAttribute('aria-pressed')!=='true')chip.click();
+}
+$('#shBody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.addrow')){e.preventDefault();addOption(e.target.closest('.chips'))}});
+$('#shClose').onclick=closeForm;$('#scrim').onclick=closeForm;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&form)closeForm()});
+
+function removeEntry(id){
+ const i=entries.findIndex(x=>x.id===id);if(i<0)return;
+ const [gone]=entries.splice(i,1);
+ if(gone._s)deletes.push(id);
+ save();render();queueSync();
+ toast('Entry deleted',()=>{deletes=deletes.filter(d=>d!==id);entries.push({...gone,_dirty:true});save();render();queueSync()});
+}
+
+/* toast */
+let tt;
+function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6000:2400)}
+
+/* summaries */
+const byTime=(a,b)=>(b.date+(b.time||'23:59')).localeCompare(a.date+(a.time||'23:59'));
+function summary(e){
+ const v=e.v||{},j=a=>(a||[]).join(', ');
+ if(e.type==='day')return [v.intensity!=null?`${v.intensity}/10`:'',j(v.areas),v.setting].filter(Boolean).join(' · ');
+ if(e.type==='night')return [v.intensity!=null?`Bedtime ${v.intensity}/10`:'',v.fluox?`Fluoxetine ${v.fluox.toLowerCase()}`:'',exText(v)].filter(Boolean).join(' · ');
+ if(e.type==='brian')return [v.overnight!=null?`Overnight ${v.overnight}/10`:'',v.sleep?`Slept ${v.sleep.toLowerCase()}`:'',v.withBrian==='No'?'Slept apart':v.movement&&v.movement!=='Ask him later'?`Brian: ${v.movement.toLowerCase()}`:'',v.interval?`every ~${v.interval}s`:'',j(v.patterns)].filter(Boolean).join(' · ');
+ if(e.type==='remedy')return [(v.remedy==='Other'&&v.other)?v.other:v.remedy,(v.before!=null&&v.after!=null)?`${v.before} → ${v.after}`:'',v.helped||(v.before!=null&&v.after!=null?(v.after<v.before?'helped':v.after>v.before?'worse':'no change'):'')].filter(Boolean).join(' · ');
+ if(e.type==='exercise')return exText(v);
+ if(e.type==='period')return [v.flow,v.clots&&v.clots!=='None'?`${v.clots.toLowerCase()} clots`:'',v.changes?`${v.changes} changes`:'',(v.symptoms||[]).join(', ').toLowerCase(),v.source?`from ${v.source}`:''].filter(Boolean).join(' · ')||'Period day';
+ return '';
+}
+const OLDEX={'Yoga (flow / power)':'Vinyasa / flow yoga','Hot yoga':'Hot / Bikram yoga','Yin / restorative yoga':'Yin yoga','Yin / gentle yoga':'Yin yoga','Moderate':'Exercise (moderate)','Intense':'Exercise (intense)'};
+function exList(v){return [].concat(v.exercise||[]).filter(x=>x&&x!=='None').flatMap(x=>x==='Yoga'?(v.yogaType&&v.yogaType.length?v.yogaType.map(t=>/yoga/i.test(t)?t:t+' yoga'):['Yoga']):[OLDEX[x]||x])}
+function exFor(d){const out=[],seen=new Set(),add=(label,evening,hard,src)=>{const k=label.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({label,evening,hard,src})};
+ entries.filter(e=>e.type==='exercise'&&e.date===d).forEach(e=>exList(e.v).forEach(l=>add(l,(e.time||'')>='19:00',e.v.exIntensity==='Hard','you')));
+ entries.filter(e=>e.type==='night'&&e.date===d).forEach(e=>exList(e.v).forEach(l=>add(l,[].concat(e.v.exWhen||[]).some(w=>/Evening/.test(w)),e.v.exIntensity==='Hard','you')));
+ actsFor(d).forEach(a=>add(a.type&&a.type!=='Activity'?a.type:a.name,!!a.evening,false,'Garmin'));
+ return out}
+function exText(v){const ex=exList(v);if(!ex.length)return '';return ex.join(', ')+(v.exMins?` ${v.exMins} min`:'')+(v.exIntensity?` (${v.exIntensity.toLowerCase()})`:'')+([].concat(v.exWhen||[]).some(w=>/Evening/.test(w))?' evening':'')}
+function itemHtml(e){return `<button class="item ${TYPES[e.type].cls}" data-id="${esc(e.id)}"${e._garmin?' data-garmin':''}><span class="ic">${ICONS[e.type]}</span><span><b>${esc(TYPES[e.type].name)}${e._garmin?' <span class="src">from Garmin</span>':''}</b><small>${esc(summary(e))||'No details'}</small></span><time>${e.time?fmtTime(e.time):''}</time></button>`}
+
+function dayInfo(d){
+ const on=entries.filter(e=>e.date===d);
+ const mx=t=>{const xs=on.filter(e=>e.type===t&&e.v.intensity!=null).map(e=>e.v.intensity);return xs.length?Math.max(...xs):null};
+ return {day:mx('day'),night:mx('night'),
+  period:on.some(e=>e.type==='period'||(e.type==='night'&&(e.v.period==='Yes'||e.v.period==='Spotting')))||!!(garmin[d]&&garmin[d].periodFlow),
+  brian:on.some(e=>e.type==='brian'&&e.v.movement&&!['None noticed','Ask him later'].includes(e.v.movement))};
+}
+function lastDays(n){const out=[];const t=new Date();for(let i=n-1;i>=0;i--){const d=new Date(t);d.setDate(t.getDate()-i);out.push(ymd(d))}return out}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+
+function renderTiles(){
+ const h=new Date().getHours(),today=ymd(new Date()),lastNight=defaultNight();
+ const done={brian:entries.some(e=>e.type==='brian'&&e.date===lastNight),night:entries.some(e=>e.type==='night'&&e.date===today)};
+ const T=[
+  {t:'brian',b:'Morning',s:"How last night went, plus Brian's report if you were together"},
+  {t:'day',b:'Daytime',s:'Restless right now?'},
+  {t:'night',b:'Bedtime',s:"Tonight's legs, plus today's meds and activity"},
+  {t:'remedy',b:'Remedy',s:'Tried something? Rate it'}];
+ const next=h<14?(done.brian?null:'brian'):h>=19?(done.night?null:'night'):null;
+ $('#tiles').innerHTML=T.map(x=>`<button class="tile ${TYPES[x.t].cls}${x.t===next?' next':''}" data-new="${x.t}"><span class="ic">${ICONS[x.t]}</span><span><b>${x.b}</b><small>${x.t===next?'<em>Up next · </em>':''}${done[x.t]?'<em class="ok">Done ✓ · </em>':''}${x.s}</small></span></button>`).join('');
+}
+function render(){
+ renderTiles();
+ const now=new Date();
+ const h=now.getHours();
+ $('#hello').textContent=h<12?'Good morning, Sophie':h<17?'Good afternoon, Sophie':'Good evening, Sophie';
+ $('#today').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+ const days=lastDays(7),set=new Set(days);
+ const wk=entries.filter(e=>set.has(e.date));
+ const aD=avg(wk.filter(e=>e.type==='day'&&e.v.intensity!=null).map(e=>e.v.intensity));
+ const aN=avg(wk.filter(e=>e.type==='night'&&e.v.intensity!=null).map(e=>e.v.intensity));
+ const bN=new Set(wk.filter(e=>e.type==='brian'&&e.v.movement&&!['None noticed','Ask him later'].includes(e.v.movement)).map(e=>e.date)).size;
+ $('#stats').innerHTML=[[aD,'Daytime avg'],[aN,'Bedtime avg'],[bN,'Brian nights']].map(([v,l],i)=>`<div class="stat"><b>${v==null?'–':i<2?v.toFixed(1):v}</b><span>${l}</span></div>`).join('');
+ const hasG=Object.keys(garmin).length>0;
+ $('#week').innerHTML=days.map((d,i)=>{const x=dayInfo(d);const bar=(v,c)=>`<i class="${v==null?'none':c}" style="height:${v==null?3:Math.max(6,v*10)}%"></i>`;
+  return `<div class="day ${i===6?'today':''}" aria-label="${esc(fmtDay(d))}: daytime ${x.day??'not logged'}, bedtime ${x.night??'not logged'}${x.period?', period':''}${x.brian?', Brian noticed movements':''}"><div class="bars">${bar(x.day,'d')}${bar(x.night,'n')}</div><div class="marks">${x.period?'<i class="p"></i>':predictedOn(d)?'<i class="pp" title="Predicted period"></i>':''}${x.brian?'<svg class="b" viewBox="0 0 24 24"><path fill="#e6e1ff" d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>':''}</div><div class="wd">${i===6?'Today':parseYmd(d).toLocaleDateString(undefined,{weekday:'short'})}</div>${hasG?`<div class="sc" title="Garmin sleep score that night">${sleepFor(d)?.sleepScore??''}</div>`:''}</div>`}).join('');
+ renderGarmin();renderCycle();
+ // remedies
+ const rs={};
+ entries.filter(e=>e.type==='remedy'&&e.v.remedy).forEach(e=>{const n=(e.v.remedy==='Other'&&e.v.other)?e.v.other:e.v.remedy;const r=rs[n]||(rs[n]={drops:[],n:0});r.n++;if(e.v.before!=null&&e.v.after!=null)r.drops.push(e.v.before-e.v.after)});
+ const list=Object.entries(rs).map(([n,r])=>({n,c:r.n,d:avg(r.drops)})).sort((a,b)=>(b.d??-99)-(a.d??-99));
+ $('#remedies').innerHTML=list.length?list.slice(0,6).map(r=>`<div class="rrow"><span>${esc(r.n)}</span><div class="track"><i style="width:${r.d==null?0:Math.max(2,Math.min(100,r.d*10))}%"></i></div><em>${r.d==null?'no rating':(r.d>0?'−':r.d<0?'+':'±')+Math.abs(r.d).toFixed(1)} · ${r.c}×</em></div>`).join(''):'<div class="empty">Log a remedy with before and after ratings, and the ones that lower your restlessness most will rise to the top here.</div>';
+ const nights=entries.filter(e=>e.type==='night'&&e.v.intensity!=null).map(n=>({n,x:exFor(n.date)}));
+ const did=o=>o.x.length>0,late=o=>o.x.some(a=>a.evening),hard=o=>o.x.some(a=>a.hard);
+ const cmp=(f,a,b)=>{const y=nights.filter(f).map(o=>o.n.v.intensity),z=nights.filter(o=>!f(o)).map(o=>o.n.v.intensity);return y.length>=3&&z.length>=3?`<p>Bedtime restlessness: <b>${avg(y).toFixed(1)}</b> ${a}, <b>${avg(z).toFixed(1)}</b> ${b}.</p>`:''};
+ const exIns=[cmp(did,'on days you exercised','on rest days'),cmp(late,'after evening exercise','otherwise'),cmp(hard,'after hard workouts','otherwise')].join('');
+ const byT={};nights.filter(did).forEach(o=>o.x.forEach(a=>(byT[a.label]=byT[a.label]||[]).push(o.n.v.intensity)));
+ const rest=nights.filter(o=>!did(o)).map(o=>o.n.v.intensity);
+ const rows=Object.entries(byT).filter(([,a])=>a.length>=2).map(([t,a])=>[t,avg(a),a.length]).sort((x,y)=>x[1]-y[1]);
+ const typeHtml=rows.length?`<div class="rem" style="padding:0">${rows.map(([t,a,c])=>`<div class="rrow"><span>${esc(t)}</span><div class="track"><i style="width:${Math.max(3,a*10)}%;background:var(--coral)"></i></div><em>${a.toFixed(1)} · ${c}×</em></div>`).join('')}${rest.length>=2?`<div class="rrow"><span>Rest day</span><div class="track"><i style="width:${Math.max(3,avg(rest)*10)}%;background:var(--mute)"></i></div><em>${avg(rest).toFixed(1)} · ${rest.length}×</em></div>`:''}</div><p class="note" style="margin:8px 0 12px">Average bedtime restlessness after each type. Shorter bars are better.</p>`:'';
+ $('#exIns').innerHTML=(exIns+typeHtml)||'<p>Once you have a few Bedtime check-ins and some exercise logged (here or from Garmin), this compares your bedtime restlessness on active days and rest days, and after evening or hard workouts.</p>';
+ const rec=[...entries].filter(e=>!(e.type==='period'&&e.v.source)).sort(byTime).slice(0,5);
+ $('#recent').innerHTML=rec.length?rec.map(itemHtml).join(''):'<div class="empty">Nothing logged yet. Tap a card above to add your first entry.</div>';
+ renderHistory();
+}
+
+/* cycle prediction from logged period days (Clue import, Night check-ins, quick marks, Garmin) */
+const dn=s=>Math.round(parseYmd(s).getTime()/864e5);
+const dstr=n=>{const d=new Date(n*864e5);return ymd(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))};
+function periodDays(){const s=new Set();
+ entries.forEach(e=>{if(e.type==='period'&&!/spot/i.test(e.v.flow||''))s.add(e.date);if(e.type==='night'&&e.v.period==='Yes')s.add(e.date)});
+ Object.values(garmin).forEach(g=>{if(g.periodFlow&&!/spot/.test(g.periodFlow)&&!g._sample)s.add(g.date)});
+ return [...s].sort()}
+let _cm=null,_cmKey='';
+function cycleModel(){
+ const days=periodDays(),key=days.join();if(key===_cmKey)return _cm;_cmKey=key;
+ const starts=[],runs=[];let prev=null;
+ days.map(dn).forEach(n=>{if(prev==null||n-prev>7){starts.push(n);runs.push(1)}else runs[runs.length-1]=n-starts[starts.length-1]+1;prev=n});
+ const cyc=[];for(let i=1;i<starts.length;i++){const c=starts[i]-starts[i-1];if(c>=18&&c<=50)cyc.push(c)}
+ if(!starts.length)return _cm=null;
+ const recent=cyc.slice(-8);
+ if(recent.length<2)return _cm={enough:false,lastStart:starts[starts.length-1],runs};
+ const a=avg(recent),sd=Math.sqrt(avg(recent.map(c=>(c-a)**2)));
+ const pl=Math.max(2,Math.min(9,Math.round([...runs.slice(-8)].sort((x,y)=>x-y)[Math.floor(Math.min(runs.length,8)/2)])));
+ return _cm={enough:true,avg:Math.round(a),min:Math.min(...recent),max:Math.max(...recent),sd,len:pl,lastStart:starts[starts.length-1],count:recent.length,spread:Math.max(1,Math.ceil(sd))};
+}
+function predictedOn(d){const m=cycleModel();if(!m||!m.enough)return false;const n=dn(d);
+ for(let j=1;j<=4;j++){const s=m.lastStart+j*m.avg;if(n>=s&&n<s+m.len)return true}return false}
+function renderCycle(){
+ const m=cycleModel(),w=$('#cycleWrap');
+ if(!m){w.hidden=true;return}w.hidden=false;
+ const today=ymd(new Date()),tn=dn(today),pdays=new Set(periodDays());
+ let head,sub='',act='';
+ if(pdays.has(today)){let k=tn;while(pdays.has(dstr(k-1)))k--;head=`Period day ${tn-k+1}`;sub=m.enough?`Usually lasts about ${m.len} days.`:''}
+ else if(!m.enough){head='Not enough cycles yet';sub='Import your Clue history in Settings, or keep marking period days. Predictions start after two full cycles.'}
+ else{let next=m.lastStart+m.avg;while(next+m.len<=tn)next+=m.avg;
+  const inWin=predictedOn(today)||(Math.abs(next-tn)<=m.spread&&tn<next+m.len);
+  if(inWin){head='Your period may start around now';sub=`Predicted ${fmtShort(next)}, give or take ${m.spread} day${m.spread>1?'s':''}.`;act='<button class="btn" id="cyMark" style="margin-top:12px;width:100%">It started today</button>'}
+  else{const days=next-tn;head=`Next period in about ${days} day${days===1?'':'s'}`;sub=`Around ${fmtShort(next)}, give or take ${m.spread} day${m.spread>1?'s':''}.`}}
+ let stats='';
+ if(m.enough){const reg=m.sd<=2?'Very regular':m.sd<=4?'Fairly regular':'Irregular, so predictions are rougher';
+  stats=`<div class="gstats" style="margin-top:14px"><div><b>${m.avg} days</b><span>Average cycle</span></div><div><b>${m.min}–${m.max}</b><span>Range, last ${m.count}</span></div><div><b>${m.len} days</b><span>Typical period</span></div></div><p class="note" style="margin:10px 0 0">${reg}.</p>`}
+ // RLS on period days vs other days
+ const on=[],off=[];entries.filter(e=>e.type==='night'&&e.v.intensity!=null).forEach(e=>(pdays.has(e.date)?on:off).push(e.v.intensity));
+ const ins=on.length>=3&&off.length>=3?`<div class="gins" style="margin-top:12px">Bedtime restlessness averages <b>${avg(on).toFixed(1)}</b> on period days and <b>${avg(off).toFixed(1)}</b> on other days.</div>`:'';
+ $('#cycleCard').innerHTML=`<b class="cyh">${esc(head)}</b>${sub?`<p class="note" style="margin:4px 0 0">${esc(sub)}</p>`:''}${act}${stats}${ins}`;
+ const b=$('#cyMark');if(b)b.onclick=()=>openForm('period',null,today);
+}
+const fmtShort=n=>parseYmd(dstr(n)).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+
+function renderGarmin(){
+ const keys=Object.keys(garmin).sort();
+ $('#garminWrap').hidden=!keys.length;if(!keys.length)return;
+ const today=ymd(new Date());const y=new Date();y.setDate(y.getDate()-1);
+ let night=ymd(y);if(!sleepFor(night)){const last=[...keys].reverse().find(k=>garmin[k].sleepHours);if(last){const d=parseYmd(last);d.setDate(d.getDate()-1);night=ymd(d)}}
+ const s=sleepFor(night),g=garmin[nextDay(night)]||{};
+ $('#gSrc').textContent=(garmin[keys[0]]&&garmin[keys[0]]._sample?'sample data · ':'')+'from Garmin';
+ const st=[[s&&hrs(s.sleepHours),'Asleep'],[s&&s.awakeCount,'Wake-ups'],[s&&s.awakeMin!=null?s.awakeMin+' min':null,'Awake time'],[g.restingHR,'Resting HR'],[g.hrv,'HRV'],[g.bodyBatteryHigh??g.bodyBatteryWake,'Body Battery peak']];
+ const acts=[...actsFor(night),...(night===today?[]:actsFor(today))];
+ // insight: Garmin sleep on restless vs calmer nights
+ const hi=[],lo=[];entries.filter(e=>e.type==='night'&&e.v.intensity!=null).forEach(e=>{const x=sleepFor(e.date);if(x&&x.sleepScore!=null)(e.v.intensity>=6?hi:lo).push(x.sleepScore)});
+ let ins='';if(hi.length>=3&&lo.length>=3){const a=avg(hi),b=avg(lo);ins=`On nights your bedtime restlessness was 6 or higher, your Garmin sleep score averaged <b>${Math.round(a)}</b>, compared with <b>${Math.round(b)}</b> on calmer nights.`}
+ else ins='After a few more Bedtime check-ins, this card will compare your Garmin sleep on restless nights and calmer ones.';
+ $('#garminCard').innerHTML=`<div class="ring" style="--v:${s&&s.sleepScore||0}"><div><span><b>${s&&s.sleepScore!=null?s.sleepScore:'–'}</b><br><small>sleep score</small></span></div></div>
+ <div class="gstats">${st.map(([v,l])=>`<div><b>${v==null||v===''?'–':esc(v)}</b><span>${l}</span></div>`).join('')}</div>
+ ${acts.length?`<div class="gacts">${acts.map(a=>`<span><b>${esc(a.name)}</b><em class="${a.evening?'warn':''}">${a.mins} min · ${esc(fmtTime(a.start))}${a.evening?' · evening':''}</em></span>`).join('')}</div>`:''}
+ <div class="gins">${ins}</div>`;
+}
+
+let filter='all';
+function renderHistory(){
+ const opts=[['all','All'],['day','Daytime'],['brian','Morning'],['night','Bedtime'],['exercise','Exercise'],['remedy','Remedies'],['period','Period']];
+ $('#filters').innerHTML=opts.map(([k,l])=>`<button class="chip" aria-pressed="${filter===k}" data-f="${k}">${l}</button>`).join('');
+ const gx=Object.values(garmin).flatMap(g=>(g.acts||[]).map((a,i)=>({id:'garmin-'+g.date+'-'+i,type:'exercise',date:g.date,time:a.start||'',v:{exercise:[a.name],exMins:a.mins},_garmin:true})));
+ const xs=[...entries,...gx].filter(e=>filter==='all'||e.type===filter).sort(byTime);
+ if(!xs.length){$('#history').innerHTML='<div class="card empty" style="margin-top:14px">No entries here yet.</div>';return}
+ const g={};xs.forEach(e=>(g[e.date]=g[e.date]||[]).push(e));
+ $('#history').innerHTML=Object.keys(g).map(d=>{const gl=garminLine(d);return `<div class="dayhead">${esc(fmtDay(d))}</div>${gl?`<div class="gline">Garmin: ${esc(gl)}</div>`:''}<div class="card list">${g[d].map(itemHtml).join('')}</div>`}).join('');
+}
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;renderHistory()}});
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-garmin]'))return toast('Recorded by Garmin. Edit it in Garmin Connect.');
+ const it=e.target.closest('.item[data-id]');if(it){const en=entries.find(x=>x.id===it.dataset.id);if(en)openForm(en.type,en);return}
+ const n=e.target.closest('[data-new]');if(n)return openForm(n.dataset.new);
+ const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);
+});
+$('#fab').onclick=()=>{
+ $('#shTitle').textContent='New entry';
+ $('#shBody').innerHTML=`<div class="tiles" style="margin-top:6px">${['brian','day','night','remedy','exercise','period'].map(t=>`<button class="tile ${TYPES[t].cls}" data-pick="${t}"><span class="ic">${ICONS[t]}</span><b>${esc(TYPES[t].name)}</b></button>`).join('')}</div>`;
+ $('#shFoot').innerHTML='<button class="btn ghost" id="fCancel" style="flex:1">Cancel</button>';
+ form={type:null,values:{}};$('#scrim').classList.add('on');$('#sheet').classList.add('on');
+};
+$('#shBody').addEventListener('click',e=>{const p=e.target.closest('[data-pick]');if(!p)return;const t=p.dataset.pick;
+ openForm(t)});
+
+function go(v){
+ ['home','history','settings'].forEach(k=>$('#v-'+k).hidden=k!==v);
+ $$('.tab[data-go]').forEach(b=>{if(b.dataset.go===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if(v==='settings')renderSettings();
+ window.scrollTo(0,0);
+}
+
+/* doctor summary */
+function doctorText(n=14){
+ const days=lastDays(n),set=new Set(days),xs=entries.filter(e=>set.has(e.date));
+ const lines=[`Restless legs log: ${fmtDay(days[0])} to today`,''];
+ const aD=avg(xs.filter(e=>e.type==='day'&&e.v.intensity!=null).map(e=>e.v.intensity));
+ const aN=avg(xs.filter(e=>e.type==='night'&&e.v.intensity!=null).map(e=>e.v.intensity));
+ lines.push(`Average daytime restlessness: ${aD==null?'n/a':aD.toFixed(1)+'/10'}`);
+ lines.push(`Average bedtime restlessness: ${aN==null?'n/a':aN.toFixed(1)+'/10'}`);
+ const bn=xs.filter(e=>e.type==='brian'&&e.v.movement&&!['None noticed','Ask him later'].includes(e.v.movement));
+ const tog=new Set(xs.filter(e=>e.type==='brian'&&(e.v.withBrian==='Yes'||(!e.v.withBrian&&e.v.movement))&&e.v.movement!=='Ask him later').map(e=>e.date)).size;lines.push(tog?`Nights partner noticed movements: ${new Set(bn.map(e=>e.date)).size} of ${tog} nights he was there to observe`:'Partner observations: none logged');
+ const iv=bn.map(e=>e.v.interval).filter(Boolean);if(iv.length)lines.push(`Movement interval he estimated: about every ${Math.round(avg(iv))} seconds`);
+ const pe=xs.filter(e=>e.type==='period'&&e.v.flow);if(pe.length){const hv=pe.filter(e=>/heavy/i.test(e.v.flow)).length,lc=pe.filter(e=>e.v.clots==='Large').length;lines.push(`Period days with flow logged: ${pe.length} (${hv} heavy or very heavy${lc?`, ${lc} with large clots`:''})`)}
+ const ss=days.map(sleepFor).filter(Boolean);
+ if(ss.length){lines.push(`Garmin sleep (${ss.length} nights): average score ${Math.round(avg(ss.map(s=>s.sleepScore).filter(v=>v!=null))||0)}, average ${hrs(avg(ss.map(s=>s.sleepHours)))} asleep, woke up ${avg(ss.map(s=>s.awakeCount).filter(v=>v!=null))?.toFixed(1)??'–'} times a night`)}
+ lines.push('','Day by day:');
+ [...days].reverse().forEach(d=>{const on=xs.filter(e=>e.date===d).sort(byTime).reverse();const gl=garminLine(d,true);if(!on.length&&!gl)return;lines.push(`${fmtDay(d)}:`);if(gl)lines.push(`  - Garmin: ${gl}`);on.forEach(e=>lines.push(`  - ${TYPES[e.type].name}${e.time?' '+fmtTime(e.time):''}: ${summary(e)}${e.v.notes?' ('+e.v.notes+')':''}`))});
+ return lines.join('\n');
+}
+async function copy(text,ok){try{await navigator.clipboard.writeText(text);toast(ok)}catch(e){showText(text)}}
+function showText(t){$('#shTitle').textContent='Copy this text';$('#shBody').innerHTML=`<textarea style="min-height:50vh" readonly>${esc(t)}</textarea>`;$('#shFoot').innerHTML='<button class="btn" id="fCancel">Done</button>';form={};$('#scrim').classList.add('on');$('#sheet').classList.add('on')}
+$('#copyTab').onclick=()=>copy(doctorText(),'Last 14 days copied. Paste it into a message to Dr. Frankel.');
+
+/* settings */
+function renderSettings(){
+ const c=!!settings.url;
+ $('#v-settings').innerHTML=`<div class="set">
+ <div class="card"><h2>Google Sheets sync</h2><p>Entries always save on this device first. Connect your Sheet to back them up and use the log from your phone and computer.</p>
+  <label for="sUrl">Apps Script web app URL</label><input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.url)}">
+  <label for="sKey">Secret key</label><input type="text" id="sKey" autocomplete="off" value="${esc(settings.key)}">
+  <div class="row"><button class="btn" id="sSave">${c?'Save and sync':'Connect'}</button>${c?'<button class="btn ghost" id="sNow">Sync now</button>':''}</div>
+  <p class="note" id="sStat">${settings.lastSync?'Last synced '+new Date(settings.lastSync).toLocaleString():c?'Not synced yet':'Not connected'}</p></div>
+ <div class="card"><h2>Your lists</h2><p>Add new remedies, meds or exercise right in a check-in with <b>+ New</b>. Here you can hide options you don't use anymore. Tap one to hide or show it.</p><div id="lists"></div></div>
+ <div class="card"><h2>Garmin</h2><p>Sleep, resting heart rate, HRV, stress and workouts come in through your Google Sheet every few hours, once Garmin is set up in the Sheet's script (see SETUP.md).</p>
+  <p class="note">${Object.keys(garmin).length?`Garmin data through ${esc(Object.keys(garmin).sort().pop())}${Object.values(garmin)[0]._sample?' (sample)':''}.`:'No Garmin data yet.'}</p>
+  <div class="row"><button class="btn ghost" id="gDemo">${Object.values(garmin)[0]?._sample?'Remove sample data':'Preview with sample data'}</button></div></div>
+ <div class="card"><h2>Import from Clue</h2><p>In Clue, go to Settings → Download my data. Unzip the file using the password Clue shows you, then pick the JSON file here. Period days will show on your chart.</p>
+  <div class="row"><label class="btn" style="display:grid;place-items:center;margin:0">Choose Clue file<input type="file" id="clue" accept=".json,application/json" hidden></label></div>
+  <p class="note" id="clueStat"></p></div>
+ <div class="card"><h2>Your data</h2><p>${entries.length} entries on this device.</p>
+  <div class="row"><button class="btn ghost" id="dCopy">Copy for doctor</button><button class="btn ghost" id="dCsv">Download CSV</button></div></div>
+ <div class="card"><h2>Add to your home screen</h2><p>iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap ⋮, then Add to Home screen.</p></div></div>`;
+ $('#sSave').onclick=()=>{settings.url=$('#sUrl').value.trim();settings.key=$('#sKey').value.trim();store.set('leglog.settings',settings);renderSettings();sync(true)};
+ const n=$('#sNow');if(n)n.onclick=()=>sync(true);
+ renderLists();
+ $('#clue').onchange=e=>importClue(e.target.files[0]);
+ $('#gDemo').onclick=()=>{
+  if(Object.values(garmin)[0]?._sample){garmin={}}
+  else if(Object.keys(garmin).length){toast('Real Garmin data is already here');return}
+  else{garmin={};const t=new Date();for(let i=8;i>=0;i--){const d=new Date(t);d.setDate(t.getDate()-i);const k=ymd(d),r=(i*37)%11;
+   garmin[k]={date:k,_sample:true,sleepScore:58+r*3,sleepHours:5.8+r*.2,awakeCount:1+(r%4),awakeMin:12+r*3,restingHR:58+(r%5),hrv:38+r,bodyBatteryHigh:60+r*3,
+    acts:i%3===0?[{name:'Yin yoga',mins:60,start:'19:30',evening:true}]:i%3===1?[{name:'Walk',mins:25,start:'12:15',evening:false}]:[]}}}
+  store.set('leglog.garmin',garmin);render();renderSettings()};
+ $('#dCopy').onclick=()=>copy(doctorText(),'Copied');
+ $('#dCsv').onclick=downloadCsv;
+}
+
+function renderLists(){
+ const L=[['remedy','Remedies',TYPES.remedy],['took','Meds & supplements',TYPES.night],['exercise','Exercise',TYPES.night]];
+ $('#lists').innerHTML=L.map(([k,l,T])=>{const f=T.fields.find(x=>x.k===k);const hid=new Set((settings.hidden||{})[k]||[]);const all=optionsFor({...f,_all:1}).concat([...hid]);
+  return `<label>${l}</label><div class="chips" data-list="${k}">${[...new Set(all)].map(o=>`<button class="chip" aria-pressed="${!hid.has(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}).join('');
+ $('#lists').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const k=c.parentElement.dataset.list,v=c.dataset.v;settings.hidden=settings.hidden||{};const h=new Set(settings.hidden[k]||[]);h.has(v)?h.delete(v):h.add(v);settings.hidden[k]=[...h];store.set('leglog.settings',settings);c.setAttribute('aria-pressed',!h.has(v))};
+}
+/* clue */
+async function importClue(file){
+ if(!file)return;const st=$('#clueStat');st.textContent='Reading…';
+ try{
+  const data=JSON.parse(await file.text());const found=new Map();
+  const dateOf=o=>{for(const k of ['day','date','start','timestamp','created_at','dateString']){const s=o[k];if(typeof s==='string'){const m=s.match(/^(\d{4}-\d{2}-\d{2})/);if(m)return m[1]}}return null};
+  const walk=(o,ctx)=>{
+   if(Array.isArray(o)){o.forEach(x=>walk(x,ctx));return}
+   if(!o||typeof o!=='object')return;
+   const own=JSON.stringify(o).slice(0,400).toLowerCase();
+   const isP=/period|bleed|menstru|spotting/.test(ctx+' '+own);
+   const d=dateOf(o);
+   if(d&&isP){const flow=(own.match(/\b(light|medium|heavy|spotting)\b/)||[])[1];if(!found.has(d)||flow)found.set(d,flow)}
+   for(const[k,v] of Object.entries(o))if(v&&typeof v==='object')walk(v,/period|bleed|menstru|spotting/.test(k.toLowerCase())?k:ctx);
+  };
+  walk(data,'');
+  if(!found.size){st.innerHTML='<span class="bad">No period days found in that file.</span> Make sure it is the JSON file from inside the Clue download.';return}
+  let added=0;
+  for(const[d,flow] of found){const id='clue-'+d;if(entries.some(e=>e.id===id))continue;entries.push({id,type:'period',date:d,time:'',v:{source:'Clue',...(flow?{flow:flow[0].toUpperCase()+flow.slice(1)}:{})},saved:new Date().toISOString(),_dirty:true});added++}
+  const ds=[...found.keys()].sort();
+  save();render();queueSync();
+  st.innerHTML=`<span class="ok">Found ${found.size} period days</span> (${esc(ds[0])} to ${esc(ds[ds.length-1])}), ${added} new. Check a few against Clue to make sure they match.`;
+ }catch(err){st.innerHTML='<span class="bad">Couldn\'t read that file.</span> Pick the unzipped .json file.'}
+}
+
+/* csv */
+function rows(){
+ const head=['date','time','type','intensity','areas','sleep','remedy','before','after','helped','movement','details','notes'];
+ const out=[head];
+ [...entries].sort(byTime).reverse().forEach(e=>{const v=e.v||{};const {intensity,areas,sleep,remedy,before,after,helped,movement,notes,...rest}=v;
+  out.push([e.date,e.time,e.type,intensity??'',(areas||[]).join('; '),sleep||'',remedy==='Other'&&v.other?v.other:(remedy||''),before??'',after??'',helped||'',movement||'',Object.entries(rest).map(([k,x])=>`${k}: ${Array.isArray(x)?x.join('/'):x}`).join('; '),notes||''])});
+ return out.map(r=>r.map(c=>{c=String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\n');
+}
+function downloadCsv(){const csv=rows();try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`leg-log-${ymd(new Date())}.csv`;document.body.appendChild(a);a.click();a.remove()}catch(e){showText(csv)}}
+
+/* sync */
+function flat(e){const v=e.v||{};return{intensity:v.intensity??'',areas:(v.areas||[]).join(', '),sleep:v.sleep||'',remedy:v.remedy==='Other'&&v.other?v.other:(v.remedy||''),before:v.before??'',after:v.after??'',helped:v.helped||'',movement:v.movement||'',summary:summary(e),notes:v.notes||''}}
+let qt,busy=false;
+function queueSync(){clearTimeout(qt);qt=setTimeout(()=>sync(false),1500)}
+function setPill(t,err){const p=$('#sync');p.textContent=t;p.classList.toggle('err',!!err)}
+async function call(opts){const ac=new AbortController();const to=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(opts.url,{...opts.init,signal:ac.signal,redirect:'follow'});const j=await r.json();if(!j.ok)throw new Error(j.error||'Sync refused');return j}finally{clearTimeout(to)}}
+async function sync(manual){
+ if(!settings.url){setPill('On this phone');return}
+ if(busy)return;busy=true;setPill('Syncing…');
+ try{
+  const dirty=entries.filter(e=>e._dirty);
+  if(dirty.length||deletes.length){
+   const clean=dirty.map(e=>{const {_dirty,_s,...rest}=e;return{...rest,flat:flat(e)}});
+   await call({url:settings.url,init:{method:'POST',body:JSON.stringify({key:settings.key,upserts:clean,deletes})}});
+   const ids=new Set(dirty.map(e=>e.id));entries.forEach(e=>{if(ids.has(e.id)){e._dirty=false;e._s=true}});deletes=[];save();
+  }
+  const j=await call({url:settings.url+(settings.url.includes('?')?'&':'?')+'key='+encodeURIComponent(settings.key)});
+  const local=entries.filter(e=>e._dirty);const lids=new Set(local.map(e=>e.id));
+  if(Array.isArray(j.garmin)&&j.garmin.length){garmin={};j.garmin.forEach(g=>{if(g&&g.date)garmin[g.date]=g});store.set('leglog.garmin',garmin)}
+  entries=[...j.entries.filter(e=>e&&e.id&&!lids.has(e.id)&&!deletes.includes(e.id)).map(e=>({...e,_s:true,_dirty:false})),...local];
+  settings.lastSync=new Date().toISOString();store.set('leglog.settings',settings);save();render();
+  setPill('Synced '+fmtTime(hm(new Date())));
+  if(manual){toast('Synced with Google Sheets');if(!$('#v-settings').hidden)renderSettings()}
+ }catch(err){setPill('Saved here · sync failed',true);if(manual){toast('Sync failed. Check the URL and key.');const s=$('#sStat');if(s)s.innerHTML='<span class="bad">Sync failed:</span> '+esc(err.message||err)}}
+ finally{busy=false}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();if(entries.some(e=>e._dirty)||deletes.length||settings.url)sync(false)}});
+
+render();
+if(settings.url)sync(false);else setPill('On this phone');
+}
+</script>
+</body>
+</html>
