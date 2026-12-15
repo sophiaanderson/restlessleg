@@ -128,6 +128,7 @@ main{padding:18px 0 calc(96px + env(safe-area-inset-bottom))}
 .chip.add{border:1.5px dashed var(--line);background:transparent;color:var(--mute);font-weight:700}
 .addrow{display:inline-flex;gap:6px;align-items:center;flex:1 1 220px}.addrow input{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px;flex:1}
 .src{font:400 12px 'DM Sans',sans-serif;color:var(--mute);margin-left:4px}
+.trow{display:flex;gap:8px;align-items:center}.trow input{flex:1;width:auto}
 .pref{margin:0 0 6px;font-size:14px;color:var(--mute);background:var(--chip);border-radius:12px;padding:10px 12px}
 .exins{padding:4px 16px;font-size:15px}.exins p{margin:12px 0}
 .gline{font:400 13px "DM Sans",sans-serif;color:var(--mute);margin:-4px 2px 8px}
@@ -148,6 +149,8 @@ main{padding:18px 0 calc(96px + env(safe-area-inset-bottom))}
     <div id="garminWrap" hidden><div class="sec"><h2>Last night</h2><span class="note" id="gSrc">from Garmin</span></div><div class="card gcard" id="garminCard"></div></div>
     <div class="sec"><h2>What's helping</h2></div>
     <div class="card rem" id="remedies"></div>
+    <div class="sec"><h2>Possible triggers</h2></div>
+    <div class="card exins" id="trigIns"></div>
     <div class="sec"><h2>Exercise and your legs</h2></div>
     <div class="card exins" id="exIns"></div>
     <div class="sec"><h2>Recent</h2><button data-go="history">See all</button></div>
@@ -270,19 +273,26 @@ const REMEDIES=['Stretching','Calf raises','Wall sit','Walking','Theragun','Arch
 const TYPES={
  day:{name:'Daytime',title:'Daytime symptoms',cls:'t-day',fields:[
   {k:'intensity',t:'scale',l:'How strong is it right now?',min:0,max:10},
+  {k:'duration',t:'one',l:'How long has it been going?',o:['Just started','Under an hour','A few hours','Most of the day','All day']},
   {k:'areas',t:'multi',l:'Where',o:AREAS},
   {k:'setting',t:'one',l:'What were you doing?',o:['At my desk','In a meeting','Driving','Traveling','On the couch','After bad sleep','Other']},
   {k:'feel',t:'multi',adv:1,l:'What it feels like',o:['Urge to move','Pulling / unstretched','Crawling','Aching','Tingling','Numbness']},
   {k:'relief',t:'one',adv:1,l:'Does moving relieve it?',o:['Fully','Partly','Not at all']},
+  {k:'vapedRecently',t:'one',adv:1,l:'Vaped in the last hour?',o:['Yes','No']},
   {k:'notes',t:'text',adv:1,l:'Notes'}]},
  night:{name:'Bedtime',title:'Bedtime check-in',cls:'t-night',fields:[
   {k:'intensity',t:'scale',l:'Restlessness at bedtime',min:0,max:10},
   {k:'areas',t:'multi',l:'Where',o:AREAS},
   {t:'h',l:"Today"},
+  {k:'dayOverall',t:'scale',l:'How restless was your day overall?',min:0,max:10},
+  {k:'dayDuration',t:'one',l:'How much of the day?',o:['Not at all','Briefly','On and off','Most of the day','All day']},
   {k:'took',t:'multi',l:'Took today',o:['Blood Builder','Magnesium','Trazodone','Adderall','Antihistamine / sleep aid'],custom:1},
   {k:'fluox',t:'one',l:'Fluoxetine',o:['Morning','Night','Skipped']},
   {k:'caffeine',t:'step',l:'Caffeinated drinks',min:0,max:10},
   {k:'alcohol',t:'step',l:'Alcoholic drinks',min:0,max:10},
+  {k:'vaped',t:'one',l:'Vaped today?',o:['Yes','No']},
+  {k:'vapeAmount',t:'one',l:'How much?',showIf:['vaped','Yes'],o:['A few puffs','Some','A lot']},
+  {k:'lastPuff',t:'time',l:'Last puff',showIf:['vaped','Yes']},
   {k:'exercise',t:'multi',l:'Exercise',o:['None','Walk','Hike','Run','Cycling','Swimming','Strength training','HIIT / bootcamp','Pilates','Yoga','Stretching / mobility','Dance','Climbing','Sports','Physical therapy exercises'],custom:1},
   {k:'yogaType',t:'multi',l:'What kind of yoga?',showIf:['exercise','Yoga'],o:['Vinyasa / flow','Power','Hot / Bikram','Hatha','Yin','Restorative','Iyengar','Ashtanga','Kundalini','Yoga nidra','Gentle / chair','Yoga sculpt','Aerial','Other yoga']},
   {k:'exWhen',t:'multi',l:'When did you exercise?',showIfNot:['exercise','None'],o:['Morning','Afternoon','Evening (after 7 PM)']},
@@ -344,6 +354,7 @@ function field(f,v){
  if(f.t==='scale'){const set=v!=null;return `<div class="f"><span class="lb">${esc(f.l)}</span><div class="scale ${set?'':'unset'}" data-k="${f.k}"><output>${set?v:'–'}</output><div class="sw"><input type="range" min="${f.min}" max="${f.max}" step="1" value="${set?v:5}" aria-label="${esc(f.l)}"><small>${LEVEL(set?v:null)}</small></div></div></div>`}
  if(f.t==='one'||f.t==='multi'){const sel=f.t==='multi'?(v||[]):[v];const opts=optionsFor(f);sel.forEach(x=>{if(x&&!opts.includes(x))opts.push(x)});return `<div class="f"><span class="lb">${esc(f.l)}</span><div class="chips" data-k="${f.k}" data-multi="${f.t==='multi'}">${opts.map(o=>`<button type="button" class="chip" aria-pressed="${sel.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}${f.custom?'<button type="button" class="chip add" data-add>+ New</button>':''}</div></div>`}
  if(f.t==='step'){return `<div class="f"><span class="lb">${esc(f.l)}</span><div class="step" data-k="${f.k}" data-min="${f.min}" data-max="${f.max}" data-step="${f.step||1}"><button type="button" data-d="-1" aria-label="Less">−</button><output>${v??0}</output><button type="button" data-d="1" aria-label="More">+</button></div></div>`}
+ if(f.t==='time')return `<div class="f"><label for="f_${f.k}">${esc(f.l)}</label><div class="trow"><input type="time" id="f_${f.k}" data-k="${f.k}" value="${esc(v||'')}"><button type="button" class="chip" data-now="${f.k}">Just now</button></div></div>`;
  if(f.t==='line')return `<div class="f"><label for="${id}">${esc(f.l)}</label><input type="text" id="${id}" data-k="${f.k}" value="${esc(v||'')}"></div>`;
  return `<div class="f"><label for="${id}">${esc(f.l)}</label><textarea id="${id}" data-k="${f.k}">${esc(v||'')}</textarea></div>`;
 }
@@ -380,6 +391,7 @@ $('#shBody').addEventListener('input',e=>{
 });
 $('#shBody').addEventListener('pointerdown',e=>{const r=e.target.closest('.scale');if(r&&r.classList.contains('unset')){const inp=r.querySelector('input');setTimeout(()=>{if(r.classList.contains('unset')){form.values[r.dataset.k]=+inp.value;r.classList.remove('unset');r.querySelector('output').textContent=inp.value;r.querySelector('small').textContent=LEVEL(+inp.value)}},0)}});
 $('#shBody').addEventListener('click',e=>{
+ const nw=e.target.closest('[data-now]');if(nw){const t=hm(new Date());const i=$('#f_'+nw.dataset.now);i.value=t;form.values[nw.dataset.now]=t;return}
  if(e.target.id==='whenBtn'){const d=new Date();$('#whenBox').innerHTML=`<input type="datetime-local" id="f_when" value="${ymd(d)}T${hm(d)}" aria-label="Date and time">`;$('#f_when').focus();return}
  const ad=e.target.closest('[data-add]');
  if(ad){const box=ad.parentElement;ad.outerHTML='<span class="addrow"><input type="text" placeholder="Name it" aria-label="New option"><button type="button" class="chip" data-addok>Add</button></span>';box.querySelector('.addrow input').focus();return}
@@ -437,8 +449,8 @@ function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b
 const byTime=(a,b)=>(b.date+(b.time||'23:59')).localeCompare(a.date+(a.time||'23:59'));
 function summary(e){
  const v=e.v||{},j=a=>(a||[]).join(', ');
- if(e.type==='day')return [v.intensity!=null?`${v.intensity}/10`:'',j(v.areas),v.setting].filter(Boolean).join(' · ');
- if(e.type==='night')return [v.intensity!=null?`Bedtime ${v.intensity}/10`:'',v.fluox?`Fluoxetine ${v.fluox.toLowerCase()}`:'',exText(v)].filter(Boolean).join(' · ');
+ if(e.type==='day')return [v.intensity!=null?`${v.intensity}/10`:'',v.duration?v.duration.toLowerCase():'',j(v.areas),v.setting].filter(Boolean).join(' · ');
+ if(e.type==='night')return [v.intensity!=null?`Bedtime ${v.intensity}/10`:'',v.dayOverall!=null?`Day ${v.dayOverall}/10${v.dayDuration?' ('+v.dayDuration.toLowerCase()+')':''}`:'',v.fluox?`Fluoxetine ${v.fluox.toLowerCase()}`:'',v.vaped==='Yes'?`Vaped${v.vapeAmount?' ('+v.vapeAmount.toLowerCase()+')':''}${v.lastPuff?', last puff '+fmtTime(v.lastPuff):''}`:'',exText(v)].filter(Boolean).join(' · ');
  if(e.type==='brian')return [v.overnight!=null?`Overnight ${v.overnight}/10`:'',v.sleep?`Slept ${v.sleep.toLowerCase()}`:'',v.withBrian==='No'?'Slept apart':v.movement&&v.movement!=='Ask him later'?`Brian: ${v.movement.toLowerCase()}`:'',v.interval?`every ~${v.interval}s`:'',j(v.patterns)].filter(Boolean).join(' · ');
  if(e.type==='remedy')return [(v.remedy==='Other'&&v.other)?v.other:v.remedy,(v.before!=null&&v.after!=null)?`${v.before} → ${v.after}`:'',v.helped||(v.before!=null&&v.after!=null?(v.after<v.before?'helped':v.after>v.before?'worse':'no change'):'')].filter(Boolean).join(' · ');
  if(e.type==='exercise')return exText(v);
@@ -457,7 +469,7 @@ function itemHtml(e){return `<button class="item ${TYPES[e.type].cls}" data-id="
 
 function dayInfo(d){
  const on=entries.filter(e=>e.date===d);
- const mx=t=>{const xs=on.filter(e=>e.type===t&&e.v.intensity!=null).map(e=>e.v.intensity);return xs.length?Math.max(...xs):null};
+ const mx=t=>{const xs=on.filter(e=>e.type===t&&e.v.intensity!=null).map(e=>e.v.intensity);if(t==='day')on.filter(e=>e.type==='night'&&e.v.dayOverall!=null).forEach(e=>xs.push(e.v.dayOverall));return xs.length?Math.max(...xs):null};
  return {day:mx('day'),night:mx('night'),
   period:on.some(e=>e.type==='period'||(e.type==='night'&&(e.v.period==='Yes'||e.v.period==='Spotting')))||!!(garmin[d]&&garmin[d].periodFlow),
   brian:on.some(e=>e.type==='brian'&&e.v.movement&&!['None noticed','Ask him later'].includes(e.v.movement))};
@@ -484,7 +496,7 @@ function render(){
  $('#today').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
  const days=lastDays(7),set=new Set(days);
  const wk=entries.filter(e=>set.has(e.date));
- const aD=avg(wk.filter(e=>e.type==='day'&&e.v.intensity!=null).map(e=>e.v.intensity));
+ const aD=avg(days.map(d=>dayInfo(d).day).filter(v=>v!=null));
  const aN=avg(wk.filter(e=>e.type==='night'&&e.v.intensity!=null).map(e=>e.v.intensity));
  const bN=new Set(wk.filter(e=>e.type==='brian'&&e.v.movement&&!['None noticed','Ask him later'].includes(e.v.movement)).map(e=>e.date)).size;
  $('#stats').innerHTML=[[aD,'Daytime avg'],[aN,'Bedtime avg'],[bN,'Brian nights']].map(([v,l],i)=>`<div class="stat"><b>${v==null?'–':i<2?v.toFixed(1):v}</b><span>${l}</span></div>`).join('');
@@ -504,6 +516,17 @@ function render(){
  const byT={};nights.filter(did).forEach(o=>o.x.forEach(a=>(byT[a.label]=byT[a.label]||[]).push(o.n.v.intensity)));
  const rest=nights.filter(o=>!did(o)).map(o=>o.n.v.intensity);
  const rows=Object.entries(byT).filter(([,a])=>a.length>=2).map(([t,a])=>[t,avg(a),a.length]).sort((x,y)=>x[1]-y[1]);
+ const bn=entries.filter(e=>e.type==='night'&&e.v.intensity!=null);
+ const mins=t=>{if(!t)return null;const [h,m]=t.split(':').map(Number);return h*60+m};
+ const gap=e=>{const lp=mins(e.v.lastPuff),bt=mins(e.time);if(lp==null||bt==null)return null;let g=bt-lp;if(g<-120)g+=1440;return g};
+ const tcmp=(label,yes,no)=>{const y=bn.filter(yes).map(e=>e.v.intensity),z=bn.filter(no).map(e=>e.v.intensity);return y.length>=3&&z.length>=3?`<div class="rrow"><span>${label}</span><div class="track"><i style="width:${Math.max(3,avg(y)*10)}%;background:var(--coral)"></i></div><em>${avg(y).toFixed(1)} vs ${avg(z).toFixed(1)}</em></div>`:''};
+ const trig=[tcmp('Vaped',e=>e.v.vaped==='Yes',e=>e.v.vaped==='No'),
+  tcmp('Vaped within 2 hrs of bed',e=>e.v.vaped==='Yes'&&gap(e)!=null&&gap(e)<=120,e=>e.v.vaped==='No'||(gap(e)!=null&&gap(e)>120)),
+  tcmp('Any caffeine',e=>(e.v.caffeine||0)>0,e=>e.v.caffeine===0||e.v.caffeine==null),
+  tcmp('Any alcohol',e=>(e.v.alcohol||0)>0,e=>e.v.alcohol===0||e.v.alcohol==null),
+  tcmp('Magnesium',e=>[].concat(e.v.took||[]).includes('Magnesium'),e=>!![].concat(e.v.took||[]).length&&![].concat(e.v.took||[]).includes('Magnesium')),
+  tcmp('Antihistamine / sleep aid',e=>[].concat(e.v.took||[]).includes('Antihistamine / sleep aid'),e=>![].concat(e.v.took||[]).includes('Antihistamine / sleep aid'))].join('');
+ $('#trigIns').innerHTML=trig?`<div class="rem" style="padding:0">${trig}</div><p class="note" style="margin:8px 0 12px">Average bedtime restlessness on nights with each one compared with nights without it. Shown once there are at least 3 nights of each.</p>`:'<p>After a week or so of Bedtime check-ins, this compares your restlessness on nights with and without vaping (including vaping close to bedtime), caffeine, alcohol, magnesium and antihistamines.</p>';
  const typeHtml=rows.length?`<div class="rem" style="padding:0">${rows.map(([t,a,c])=>`<div class="rrow"><span>${esc(t)}</span><div class="track"><i style="width:${Math.max(3,a*10)}%;background:var(--coral)"></i></div><em>${a.toFixed(1)} · ${c}×</em></div>`).join('')}${rest.length>=2?`<div class="rrow"><span>Rest day</span><div class="track"><i style="width:${Math.max(3,avg(rest)*10)}%;background:var(--mute)"></i></div><em>${avg(rest).toFixed(1)} · ${rest.length}×</em></div>`:''}</div><p class="note" style="margin:8px 0 12px">Average bedtime restlessness after each type. Shorter bars are better.</p>`:'';
  $('#exIns').innerHTML=(exIns+typeHtml)||'<p>Once you have a few Bedtime check-ins and some exercise logged (here or from Garmin), this compares your bedtime restlessness on active days and rest days, and after evening or hard workouts.</p>';
  const rec=[...entries].filter(e=>!(e.type==='period'&&e.v.source)).sort(byTime).slice(0,5);
@@ -611,9 +634,9 @@ function go(v){
 function doctorText(n=14){
  const days=lastDays(n),set=new Set(days),xs=entries.filter(e=>set.has(e.date));
  const lines=[`Restless legs log: ${fmtDay(days[0])} to today`,''];
- const aD=avg(xs.filter(e=>e.type==='day'&&e.v.intensity!=null).map(e=>e.v.intensity));
+ const aD=avg(days.map(d=>dayInfo(d).day).filter(v=>v!=null));
  const aN=avg(xs.filter(e=>e.type==='night'&&e.v.intensity!=null).map(e=>e.v.intensity));
- lines.push(`Average daytime restlessness: ${aD==null?'n/a':aD.toFixed(1)+'/10'}`);
+ lines.push(`Average daytime restlessness: ${aD==null?'n/a':aD.toFixed(1)+'/10'}`);{const dd=xs.filter(e=>e.type==='night'&&/Most|All/.test(e.v.dayDuration||'')).length;if(dd)lines.push(`Days restless most or all of the day: ${dd}`)}
  lines.push(`Average bedtime restlessness: ${aN==null?'n/a':aN.toFixed(1)+'/10'}`);
  const bn=xs.filter(e=>e.type==='brian'&&e.v.movement&&!['None noticed','Ask him later'].includes(e.v.movement));
  const tog=new Set(xs.filter(e=>e.type==='brian'&&(e.v.withBrian==='Yes'||(!e.v.withBrian&&e.v.movement))&&e.v.movement!=='Ask him later').map(e=>e.date)).size;lines.push(tog?`Nights partner noticed movements: ${new Set(bn.map(e=>e.date)).size} of ${tog} nights he was there to observe`:'Partner observations: none logged');
@@ -634,8 +657,8 @@ function renderSettings(){
  const c=!!settings.url;
  $('#v-settings').innerHTML=`<div class="set">
  <div class="card"><h2>Google Sheets sync</h2><p>Entries always save on this device first. Connect your Sheet to back them up and use the log from your phone and computer.</p>
-  <label for="sUrl">Apps Script web app URL</label><input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.url)}">
-  <label for="sKey">Secret key</label><input type="text" id="sKey" autocomplete="off" value="${esc(settings.key)}">
+  <label for="sUrl">Apps Script web app URL</label><input type="url" id="sUrl" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.url)}">
+  <label for="sKey">Secret key</label><input type="text" id="sKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(settings.key)}">
   <div class="row"><button class="btn" id="sSave">${c?'Save and sync':'Connect'}</button>${c?'<button class="btn ghost" id="sNow">Sync now</button>':''}</div>
   <p class="note" id="sStat">${settings.lastSync?'Last synced '+new Date(settings.lastSync).toLocaleString():c?'Not synced yet':'Not connected'}</p></div>
  <div class="card"><h2>Your lists</h2><p>Add new remedies, meds or exercise right in a check-in with <b>+ New</b>. Here you can hide options you don't use anymore. Tap one to hide or show it.</p><div id="lists"></div></div>
@@ -648,7 +671,7 @@ function renderSettings(){
  <div class="card"><h2>Your data</h2><p>${entries.length} entries on this device.</p>
   <div class="row"><button class="btn ghost" id="dCopy">Copy for doctor</button><button class="btn ghost" id="dCsv">Download CSV</button></div></div>
  <div class="card"><h2>Add to your home screen</h2><p>iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap ⋮, then Add to Home screen.</p></div></div>`;
- $('#sSave').onclick=()=>{settings.url=$('#sUrl').value.trim();settings.key=$('#sKey').value.trim();store.set('leglog.settings',settings);renderSettings();sync(true)};
+ $('#sSave').onclick=()=>{settings.url=$('#sUrl').value.replace(/\s+/g,'').replace(/\?.*$/,'');settings.key=$('#sKey').value.replace(/\s+/g,'');store.set('leglog.settings',settings);renderSettings();sync(true)};
  const n=$('#sNow');if(n)n.onclick=()=>sync(true);
  renderLists();
  $('#clue').onchange=e=>importClue(e.target.files[0]);
